@@ -359,7 +359,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			}
 			else if (Chassis_GetMode() == CHASSIS_MODE_SPIN)
 			{
-				chassis_speed.cmd.w = CHASSIS_SPIN_WZ;
+				chassis_speed.cmd.w = (float)Chassis_GetSpinDir() * CHASSIS_SPIN_WZ;
 			}
 			else {chassis_speed.cmd.w = 0.0f;}
 			// 解算并设定目标值
@@ -415,7 +415,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 			joint_now = Motor.Total_Angle * (PI_F / 180.0f);
 			if (!aim_inited || mode != last_chassis_mode)
 			{
-				/* [FIX P0-3] joint_front 保持固定机械零位，不再用当前关节角覆盖；
+				/* joint_front 保持固定机械零位，不再用当前关节角覆盖；
 				 * 用当前关节角初始化云台世界目标，避免目标跳变，同时不改变“云台正方向”。 */
 				aim_yaw = base_yaw + (joint_now - joint_front);
 				err_yaw = 0.0f;            /* 清掉底盘跟随误差 */

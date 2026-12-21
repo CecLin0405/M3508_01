@@ -15,6 +15,8 @@ float base_yaw = 0.0f;
 static volatile ChassisMode_t sw_mode = CHASSIS_MODE_DISABLED;  /*当前模式*/
 static int8_t   sw_last = I6X_SW_DOWN;                          /*记录上一次模式*/
 static uint16_t sw_same = 0;                                    /*时间采样，消抖的一环*/
+static volatile int8_t spin_dir = 1;                            /*小陀螺方向：+1 正向 / -1 反向*/
+
 
 /*将摇杆在云台坐标系下的速度转换到底盘坐标系*/
 void Chassis_ConvertVelocity(float vx_raw, float vy_raw)
@@ -59,6 +61,12 @@ ChassisMode_t Chassis_GetMode(void)
 	return sw_mode;
 }
 
+/*接口，得到当前小陀螺方向：+1 正向，-1 反向*/
+int8_t Chassis_GetSpinDir(void)
+{
+	return spin_dir;
+}
+
 /* 切状态/失能时清速度环，避免恢复使能时积分和微分状态突然顶一下 */
 static void Chassis_ResetSpeedLoops(void)
 {
@@ -82,6 +90,7 @@ static void Chassis_ResetSpeedLoops(void)
 /*如果满足s_sw_same < SW_STABLE_TICKS判断，就自增并返回，不继续运行，等待函数下一个周期在定时器里被调用，直到s_sw_same >= SW_STABLE_TICKS,才会执行下面的改写逻辑；*/
 /*要是在这个过程中一旦sw_level != s_sw_last（抖动或者跨档），就又被赋为1，重新开始计数*/
 /*通过消抖后，临时区改变模式，只有当前模式不等于临时区时才更新sw_mode*/
+/*小陀螺方向：每次离开 SPIN（回使能或直接失能）时翻转 spin_dir，下一次进入即反向*/
 /*参数：sw_level - 模式检测值，在定时器里采样*/
 void Chassis_UpdateMode(int8_t sw_level)
 {
@@ -91,6 +100,10 @@ void Chassis_UpdateMode(int8_t sw_level)
 		sw_same = 0;
 		if (sw_mode != CHASSIS_MODE_DISABLED)
 		{
+			if (sw_mode == CHASSIS_MODE_SPIN)
+			{
+				spin_dir = (int8_t)(-spin_dir);   /* 从小陀螺直接拉回失能，也算一次离开 */
+			}
 			sw_mode = CHASSIS_MODE_DISABLED;
 			Chassis_ResetSpeedLoops();
 		}
@@ -112,6 +125,13 @@ void Chassis_UpdateMode(int8_t sw_level)
 	ChassisMode_t next = (sw_level == I6X_SW_MID) ? CHASSIS_MODE_ENABLED : (sw_level == I6X_SW_UP) ? CHASSIS_MODE_SPIN : CHASSIS_MODE_DISABLED;
 	if (next != sw_mode)
 	{
+		/* 每次离开小陀螺（无论是回使能还是回失能），就把方向取反。
+		 * 方向只在"确认的模式切换"里翻转，不会因为拨杆抖动连续翻转。
+		 * 于是：第一次进小陀螺 = 正向；退回使能后再进 = 反向；再退回再进 = 正向…… */
+		if (sw_mode == CHASSIS_MODE_SPIN)
+		{
+			spin_dir = (int8_t)(-spin_dir);
+		}
 		sw_mode = next;
 		Chassis_ResetSpeedLoops();
 	}

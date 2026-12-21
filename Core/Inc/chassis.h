@@ -51,6 +51,7 @@ void Chassis_ConvertVelocity(float vx_raw, float vy_raw);
 void Chassis_SetVelocity(float vx, float vy, float w);
 
 ChassisMode_t Chassis_GetMode(void);
+int8_t Chassis_GetSpinDir(void);   /* 小陀螺方向：+1 正向，-1 反向 */
 static void Chassis_ResetSpeedLoops(void);
 void Chassis_UpdateMode(int8_t sw_level);
 
