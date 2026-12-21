@@ -22,15 +22,16 @@
 
 ## 硬件资源
 
-| 模块 | 接口 | 引脚 / 参数 | 用途 |
-| --- | --- | --- | --- |
-| 主控 | — | STM32G474VETx，Cortex-M4，170 MHz，512 KB Flash / 128 KB RAM | 系统控制 |
-| M3508 × 4 | FDCAN3，Classic CAN 1 Mbps | PB3 RX、PB4 TX；控制帧 `0x200`，电机 ID 1～4 | 四轮底盘驱动 |
-| 达妙关节电机 | FDCAN2，Classic CAN 1 Mbps | PB5 RX、PB6 TX；Master ID `0x06`，反馈 ID `0x106` | 云台 Yaw 驱动 |
-| BMI088 | SPI4 + EXTI | SCK PE2、MISO PE5、MOSI PE6；CS PE3/PE4；INT PC13/PC14 | 六轴 IMU 姿态反馈 |
-| BMI088 加热 | GPIO | PF9 | 温度闭环加热，目标 40 ℃ |
-| FS-i6X 接收机 | UART4 + DMA1 Channel1 | PC10 TX、PC11 RX；115200，8N1；DMA + IDLE 断帧 | iBUS 遥控输入 |
-| 系统节拍 | TIM6、TIM7 | 内部时钟，1 ms 周期中断 | 底盘与云台控制节拍 |
+
+| 模块          | 接口                       | 引脚 / 参数                                                  | 用途                     |
+| ------------- | -------------------------- | ------------------------------------------------------------ | ------------------------ |
+| 主控          | —                         | STM32G474VETx，Cortex-M4，170 MHz，512 KB Flash / 128 KB RAM | 系统控制                 |
+| M3508 × 4    | FDCAN3，Classic CAN 1 Mbps | PB3 RX、PB4 TX；控制帧`0x200`，电机 ID 1～4                  | 四轮底盘驱动             |
+| 达妙关节电机  | FDCAN2，Classic CAN 1 Mbps | PB5 RX、PB6 TX；Master ID`0x06`，反馈 ID `0x106`             | 云台 Yaw 驱动            |
+| BMI088        | SPI4 + EXTI                | SCK PE2、MISO PE5、MOSI PE6；CS PE3/PE4；INT PC13/PC14       | 六轴 IMU 姿态反馈        |
+| BMI088 加热   | GPIO                       | PF9                                                          | 温度闭环加热，目标 40 ℃ |
+| FS-i6X 接收机 | UART4 + DMA1 Channel1      | PC10 TX、PC11 RX；115200，8N1；DMA + IDLE 断帧               | iBUS 遥控输入            |
+| 系统节拍      | TIM6、TIM7                 | 内部时钟，1 ms 周期中断                                      | 底盘与云台控制节拍       |
 
 ### 主要参数
 
@@ -101,7 +102,10 @@ M3508_01/
 
 按时间顺序排列。
 
-| 时间 | 提交 | 提交消息 |
-| --- | --- | --- |
-| 2026-12-21 20:27 | `683d6fe` | init |
-| 2026-12-21 21:11 | `339deed` | 修改工程文件架构 |
+
+| 时间             | 提交消息         |
+| ---------------- | ---------------- |
+| 2026-12-21 20:27 | init             |
+| 2026-12-21 21:11 | 修改工程文件架构 |
+| 2026-12-21 21:31 | 加入readme |
+| 2026-12-21 21:48 | 删除arm_atan2_f32.c.h |
