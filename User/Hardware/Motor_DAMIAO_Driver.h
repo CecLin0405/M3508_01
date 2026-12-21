@@ -16,7 +16,7 @@
 #define T_MIN   -16384  // 上位机PMAX设置
 #define T_MAX   16384 
 
-#define PI 3.1415926f
+// #define PI 3.1415926f
 
 #define MOTOR_MASTER_ID 0x06   // 记得按实际ID修改 上位机CAN_ID
 #define MOTOR_FEEDBACK_ID 0x106 // 记得按实际ID修改 上位机Master_ID

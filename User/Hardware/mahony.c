@@ -1,7 +1,7 @@
 #include "Mahony.h"
 #include <math.h>
 #include <arm_math.h>
-#include "arm_atan2_f32.h" // 旧版 CMSIS-DSP(1.6.0) 没有 arm_atan2_f32，这里用工程内补充实现
+//#include "arm_atan2_f32.h" // 旧版 CMSIS-DSP(1.6.0) 没有 arm_atan2_f32，这里用工程内补充实现
 #include "bmi088.h"
 #include "fdcan.h"
 //#include "interface.h"
