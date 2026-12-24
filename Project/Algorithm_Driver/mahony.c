@@ -1,17 +1,13 @@
-#include "Mahony.h"
+#include "mahony.h"
 #include <math.h>
 #include <arm_math.h>
-//#include "arm_atan2_f32.h" // 旧版 CMSIS-DSP(1.6.0) 没有 arm_atan2_f32，这里用工程内补充实现
+#include "arm_atan2_f32.h" // 旧版 CMSIS-DSP(1.6.0) 没有 arm_atan2_f32，这里用工程内补充实现
 #include "bmi088.h"
 #include "fdcan.h"
-//#include "interface.h"
-#include "tim.h"
 
 // 主循环里判断标志位
 Mahony_TypeDef Mahony_Data={0};
 int cal_time=0;
-uint8_t motor_flag=0; // 1表示允许电机闭环
-uint8_t gimbal_flag=0;  // 1表示在校准，这时电机不能上电
 float invSqrt(float x)
 {
     float halfx = 0.5f * x;
@@ -369,12 +365,12 @@ void Mahony_to_euler(Mahony_TypeDef* m)
     m->yaw = yaw_rad * 57.2957795f;
 }
 
-void Mahony_exe()
+uint8_t Mahony_exe(void)
 {
 	if(Mahony_Data.Mahony_Filiter[2].flag!=1)
 	{
 		Mahony_Error_Cal(&Mahony_Data.Mahony_Filiter[2],bmi088_data.gyro_rate.z);
-		gimbal_flag=1;
+		return 0U;   /* 仍在开机零漂校准，姿态未就绪 */
 	}
 	else
 	{
@@ -390,7 +386,7 @@ void Mahony_exe()
 		
 		Mahony_arm_math_cal(&Mahony_Data);
 		Mahony_to_euler(&Mahony_Data);
-		motor_flag=1;
+		return 1U;   /* 姿态解算就绪 */
 //		IMU_to_PC();
 //		cal_time = __HAL_TIM_GET_COUNTER(&htim1);  // 读耗时
 //		__HAL_TIM_DISABLE(&htim1);            // 停止，不清 CNT

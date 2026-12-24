@@ -10,14 +10,14 @@
 
 - `User/Hardware`：集中放置外设驱动与基础算法，包括 `M3508.c/.h`、`Motor_DAMIAO_Driver.c/.h`、`bmi088.c/.h`、`fs_i6x.c/.h`、`mahony.c/.h` 和 `pid.c/.h`。
 - `User/Task`：集中放置控制任务，包括底盘解算 `chassis.c/.h` 和云台角度处理 `gimbal.c/.h`。
-- `User/arm_atan2_f32.c/.h`：旧版 CMSIS-DSP 1.6.0 下的 `arm_atan2_f32()` 兼容实现，随本次重构移动到 `User/` 保留，当前工程已不再直接引用。
+- `User/arm_atan2_f32.c` 与 `Core/Inc/arm_atan2_f32.h`：旧版 CMSIS-DSP 1.6.0 没有 `arm_atan2_f32()`，这里保留兼容实现并加入工程编译；若日后升级到 CMSIS-DSP 1.10.0 及以上，可移除。
 - `Core/` 和 `Drivers/`：保留 CubeMX 生成的初始化代码、中断入口以及 STM32G4 HAL/CMSIS 驱动；应用层中断回调和调度仍在 `Core/Src/main.c`，外设驱动与控制任务模块已移出。
 
 ### Keil 工程与 CMSIS-DSP
 
 - `MDK-ARM/M3508_01.uvprojx` 中新增 `Task`、`Hardware` 分组并更新全部源文件路径，头文件搜索路径增加 `../User/Task`、`../User/Hardware`。
-- 移除旧版预编译库 `arm_cortexM4lf_math.lib` 和 `Drivers/CMSIS/DSP/Include` 包含路径，改用 RTE 管理的 **CMSIS-DSP 1.17.0 Source** 组件；`Core/Inc/main.h` 直接包含 `arm_math.h`。
-- `mahony.c` 不再包含本地 `arm_atan2_f32.h`，改用 CMSIS-DSP 1.17.0 的 `arm_math.h` 及其声明的 `arm_atan2_f32()`。
+- 使用仓库自带的 **CMSIS-DSP 1.6.0**（`Drivers/CMSIS/DSP`）：恢复预编译库 `Drivers/CMSIS/DSP/Lib/ARM/arm_cortexM4lf_math.lib` 与 `../Drivers/CMSIS/DSP/Include` 包含路径；RTE 只保留 CMSIS 的 CORE 组件，不再依赖本机未安装的 `ARM.CMSIS-DSP 1.17.0` Pack。
+- `mahony.c` 包含 `arm_math.h` 与本地 `arm_atan2_f32.h`，由兼容实现提供 `arm_atan2_f32()`；`Core/Inc/main.h` 直接包含 `arm_math.h`。
 - 更新 `M3508_01.ioc`、`.mxproject`、STM32G4xx DFP 调试配置、µVision 界面/选项文件和 `.vscode` 配置，清理旧的 `EventRecorderStub.scvd`、旧用户界面配置和旧 `.vscode/settings.json`，并同步 `M3508_01.hex`。
 
 ## 硬件资源
@@ -69,7 +69,7 @@
 ```text
 M3508_01/
 ├─ Core/
-│  ├─ Inc/                  CubeMX 生成的外设与中断头文件、main.h
+│  ├─ Inc/                  CubeMX 生成的外设与中断头文件、main.h、arm_atan2_f32.h
 │  └─ Src/                  main.c 及外设初始化；应用中断回调位于 main.c
 ├─ Drivers/                 STM32G4 HAL、CMSIS 设备支持文件
 ├─ MDK-ARM/
@@ -79,21 +79,21 @@ M3508_01/
 ├─ User/
 │  ├─ Hardware/             M3508、达妙、BMI088、FS-i6X、Mahony、PID
 │  ├─ Task/                 chassis、gimbal
-│  └─ arm_atan2_f32.c/.h    旧版 DSP 兼容文件（当前工程未启用）
+│  └─ arm_atan2_f32.c       旧版 DSP 的 atan2 兼容实现（参与编译）
 ├─ M3508_01.ioc             STM32CubeMX 工程
 └─ README.md
 ```
 
 ## 编译与烧录
 
-1. 安装 Keil MDK 5 与 Arm Compiler 6.24，并在 Pack Installer 中安装 `Keil.STM32G4xx_DFP 2.2.0`、`ARM.CMSIS 6.3.0`、`ARM.CMSIS-DSP 1.17.0`。
-2. 用 µVision 打开 `MDK-ARM/M3508_01.uvprojx`，目标选择 `M3508_01`，执行 **Rebuild**。工程启用了 CMSIS-DSP 1.17.0 的 Source 组件，首次编译需要编译 RTE 加入的 DSP 源文件。
+1. 安装 Keil MDK 5 与 Arm Compiler 6.24，并在 Pack Installer 中安装 `Keil.STM32G4xx_DFP`（当前工程记录为 2.0.0）和 `ARM.CMSIS`（当前环境为 6.2.0）。DSP 库随仓库自带，无需安装 `ARM.CMSIS-DSP` Pack。
+2. 用 µVision 打开 `MDK-ARM/M3508_01.uvprojx`，目标选择 `M3508_01`，执行 **Rebuild**。工程直接链接 `Drivers/CMSIS/DSP/Lib/ARM/arm_cortexM4lf_math.lib`，并编译 `User/arm_atan2_f32.c` 补足旧库缺失的 `arm_atan2_f32()`。
 3. 构建输出为 `MDK-ARM/M3508_01/M3508_01.hex`。使用 SWD 调试器下载并复位；也可以使用工程生成的 `.axf` 调试固件。
 4. 修改电机 ID、CAN 波特率、引脚或采样周期后，需要同步检查 `Core/Src/fdcan.c`、`Core/Src/tim.c`、`User/Hardware/Motor_DAMIAO_Driver.h` 与 `User/Task/*.h` 中的配置。
 
 ### 使用注意
 
-- 本地 `User/arm_atan2_f32.c/.h` 仅用于旧版 CMSIS-DSP 兼容参考；当前 Keil 工程使用 RTE 的 CMSIS-DSP 1.17.0，不要再把该 `.c` 加入编译，否则会与库中的 `arm_atan2_f32()` 重定义。
+- 工程使用仓库自带的 CMSIS-DSP 1.6.0 预编译库，`User/arm_atan2_f32.c` 与 `Core/Inc/arm_atan2_f32.h` 是必需的兼容实现，不要移出工程；若将来升级到 CMSIS-DSP 1.10.0 及以上，再移除它们并直接使用 `arm_math.h` 中的 `arm_atan2_f32()`。
 - 首次上车或修改 PID、机械零位 `JOINT_FRONT`、IMU 安装方向 `IMU_YAW_SIGN` 后，应架空底盘、低速验证方向与反馈，再逐步提高目标速度和电流限幅。
 - PID 参数、零位、通道映射和电流限幅都是实车相关配置；仓库中的参数不是对所有机械结构通用的保证值。
 

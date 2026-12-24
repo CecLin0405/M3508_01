@@ -41,8 +41,6 @@ typedef struct
 }Mahony_TypeDef;
 
 extern Mahony_TypeDef Mahony_Data;
-extern uint8_t motor_flag;
-extern uint8_t gimbal_flag;
 
 // 初始化
 void Mahony_init(Mahony_TypeDef* m,int n,float time,float KP1, float KP2,float KI1,float KI2,float KD);
@@ -52,7 +50,7 @@ void Mahony_update(Mahony_TypeDef* m,float gx, float gy, float gz, float ax, flo
 void Mahony_cal(Mahony_TypeDef* m);
 // 第二种解算（推荐,但要有DSP库）
 void Mahony_arm_math_cal(Mahony_TypeDef* m);
-// 集成化，main里只用调这个
-void Mahony_exe();
+// 集成化：每 1ms 调一次。返回 1 = 姿态解算就绪；0 = 仍在开机零漂校准
+uint8_t Mahony_exe(void);
 
 #endif
