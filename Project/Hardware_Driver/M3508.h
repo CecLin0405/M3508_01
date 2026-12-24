@@ -45,12 +45,8 @@ typedef struct
 typedef struct 
     {
         uint8_t motor_ID;         // 电机ID		  
-        float target_speed_rpm;   // 上位机下发的目标速度
         int16_t output_current;   // 最终传给电机的目标电流（-16384~0~16384）
         M3508_Feedback feedback;  // 电机反馈数据
-        PID_TypeDef speed_pid;    // 速度环（外环）
-				//PID_TypeDef current_pid;  // 电流环（内环）
-			
 }M3508_Motor;
 		
 extern M3508_Motor motors[MOTOR_NUM];

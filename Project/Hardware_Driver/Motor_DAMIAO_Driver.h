@@ -56,8 +56,6 @@ typedef struct
   float target_torque;   // 目标扭矩
   float target_kp;       // 目标位置环增益
   float target_kd;       // 目标速度环增益
-  PID_TypeDef angle_pid; // 位置环（外环）
-  PID_TypeDef speed_pid; // 角度环（内环） 	
 }Motor_Control_StructTypeDef;
 
 extern Motor_Data_StructTypeDef Motor;

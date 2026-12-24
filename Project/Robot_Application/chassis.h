@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "Define.h"
+#include "pid.h"          /* PID_TypeDef 由应用层持有 */
 
 typedef enum
 {
@@ -11,22 +12,20 @@ typedef enum
     CHASSIS_MODE_SPIN           /* 上档：小陀螺 */
 } ChassisMode_t;
 
-typedef struct 
+typedef struct
 {
-    struct
-    {
-        float vx;
-        float vy;
-        float w; 
-    }cmd;
-    struct
-    {
-        float vx_body;
-        float vy_body;
-    }convert; 
-}CHASSIS_SPEED;
+    PID_TypeDef speed_pid;      /* 每个轮子一个速度环 */
+    float       target_rpm;     /* 逆解结果 */
+} Chassis_Wheel_t;
 
-extern CHASSIS_SPEED chassis_speed;
+typedef struct
+{
+    Chassis_Wheel_t wheel[4];
+    float vx_cmd, vy_cmd, wz_cmd;     /* 调试用：云台系指令 */
+    float vx_body, vy_body;           /* 调试用：底盘系速度 */
+} Chassis_t;
+
+extern Chassis_t Chassis;
 
 void Chassis_Init(void);
 void Chassis_Task(void *argument);

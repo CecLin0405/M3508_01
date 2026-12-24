@@ -82,6 +82,13 @@ const osThreadAttr_t Communicate_attributes = {
   .priority = (osPriority_t) osPriorityNormal,
   .stack_size = 512 * 4
 };
+/* Definitions for RoboControl */
+osThreadId_t RoboControlHandle;
+const osThreadAttr_t RoboControl_attributes = {
+  .name = "RoboControl",
+  .priority = (osPriority_t) osPriorityNormal,
+  .stack_size = 512 * 4
+};
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
@@ -93,6 +100,7 @@ void INS_Task(void *argument);
 void Gimbal_Task(void *argument);
 void Chassis_Task(void *argument);
 void Communicate_Task(void *argument);
+void RoboControlTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -137,6 +145,9 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of Communicate */
   CommunicateHandle = osThreadNew(Communicate_Task, NULL, &Communicate_attributes);
+
+  /* creation of RoboControl */
+  RoboControlHandle = osThreadNew(RoboControlTask, NULL, &RoboControl_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -236,6 +247,24 @@ __weak void Communicate_Task(void *argument)
     osDelay(1);
   }
   /* USER CODE END Communicate_Task */
+}
+
+/* USER CODE BEGIN Header_RoboControlTask */
+/**
+* @brief Function implementing the RoboControl thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_RoboControlTask */
+__weak void RoboControlTask(void *argument)
+{
+  /* USER CODE BEGIN RoboControlTask */
+  /* Infinite loop */
+  for(;;)
+  {
+    osDelay(1);
+  }
+  /* USER CODE END RoboControlTask */
 }
 
 /* Private application code --------------------------------------------------*/
