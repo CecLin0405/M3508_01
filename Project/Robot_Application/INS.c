@@ -5,7 +5,7 @@
 #include "cmsis_os2.h"
 
 /* Mahony 输出，供底盘跟随使用 */
-float gyro_z = 0.0f;
+static float gyro_z = 0.0f;
 
 /* 数据就绪标志：EXTI 只负责置位，SPI 读取放到 INS 任务中 */
 static volatile uint8_t ins_acc_ready = 0U;
@@ -36,6 +36,12 @@ void INS_Init(void)
 uint8_t INS_IsReady(void)
 {
     return ins_ready;
+}
+
+/* 给决策层的getter */
+float INS_GetGyroZ(void)
+{
+    return gyro_z;
 }
 
 // 温控：每 100ms 读取一次温度并控制加热

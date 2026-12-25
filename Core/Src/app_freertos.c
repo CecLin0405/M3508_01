@@ -25,7 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "DefaultTask.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -65,14 +65,14 @@ const osThreadAttr_t INS_attributes = {
 osThreadId_t GimbalHandle;
 const osThreadAttr_t Gimbal_attributes = {
   .name = "Gimbal",
-  .priority = (osPriority_t) osPriorityAboveNormal,
+  .priority = (osPriority_t) osPriorityNormal,
   .stack_size = 1024 * 4
 };
 /* Definitions for Chassis */
 osThreadId_t ChassisHandle;
 const osThreadAttr_t Chassis_attributes = {
   .name = "Chassis",
-  .priority = (osPriority_t) osPriorityAboveNormal,
+  .priority = (osPriority_t) osPriorityNormal,
   .stack_size = 1024 * 4
 };
 /* Definitions for Communicate */
@@ -86,7 +86,7 @@ const osThreadAttr_t Communicate_attributes = {
 osThreadId_t RoboControlHandle;
 const osThreadAttr_t RoboControl_attributes = {
   .name = "RoboControl",
-  .priority = (osPriority_t) osPriorityNormal,
+  .priority = (osPriority_t) osPriorityAboveNormal,
   .stack_size = 512 * 4
 };
 
@@ -169,11 +169,8 @@ void MX_FREERTOS_Init(void) {
 void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN StartDefaultTask */
+  Default_Task(argument);
   /* Infinite loop */
-  for(;;)
-  {
-    osDelay(10);
-  }
   /* USER CODE END StartDefaultTask */
 }
 

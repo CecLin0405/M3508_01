@@ -2,6 +2,7 @@
 
 #include "M3508.h"
 #include "CAN_Driver.h"
+#include "Function.h"
 
 M3508_Motor motors[MOTOR_NUM] = 
 {
@@ -52,7 +53,6 @@ void M3508_Voltage_SendAll(FDCAN_HandleTypeDef *hfdcan, M3508_Motor *motors, uin
         else if (vol > TARGET_CURRENT_MAX)
         {vol = TARGET_CURRENT_MAX;
         }
-
         // 取出ID
         uint8_t id = motors[i].motor_ID;
         // 计算电机ID对应的偏移量 ID1->0 ID2->2 ID3->4 ID4->6

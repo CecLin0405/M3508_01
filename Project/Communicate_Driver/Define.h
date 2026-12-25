@@ -65,6 +65,7 @@
 #define GIMBAL_TASK_PERIOD_TICKS                1U
 #define INS_TASK_PERIOD_TICKS                   1U
 #define COMMUNICATE_TASK_PERIOD_TICKS           1U
+#define ROBO_TASK_PERIOD_TICKS                  1U
 #define DEFAULT_TASK_PERIOD_TICKS               10U
 
 #endif

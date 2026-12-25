@@ -12,14 +12,14 @@ typedef enum
 
 typedef struct
 {
-    uint8_t            Enable;         /* 0 失能 / 1 使能 */
-    Robo_ChassisMode_t Chassis_Mode;
+    volatile uint8_t            Enable;         /* 0 失能 / 1 使能 */
+    volatile Robo_ChassisMode_t Chassis_Mode;
 
-    float Vx;                          /* 云台系前后 m/s */
-    float Vy;                          /* 云台系左右 m/s */
-    float Wz;                          /* 底盘目标角速度 rad/s */
+    volatile float Vx;                          /* 云台系前后 m/s */
+    volatile float Vy;                          /* 云台系左右 m/s */
+    volatile float Wz;                          /* 底盘目标角速度 rad/s */
 
-    float Yaw_Target;                  /* 云台世界系目标角 rad（摇杆积分） */
+    volatile float Yaw_Target;                  /* 云台世界系目标角 rad（摇杆积分） */
 } Robo_Control_t;
 
 extern Robo_Control_t Robo;

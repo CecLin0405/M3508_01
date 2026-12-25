@@ -45,6 +45,7 @@ void Remote_GetCmd(Remote_Command_t *out)
 void Communicate_Task(void *argument)
 {
     (void)argument;
+    Communicate_Init();
     uint32_t wake = osKernelGetTickCount();
 
     for (;;)

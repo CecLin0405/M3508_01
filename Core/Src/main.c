@@ -107,9 +107,6 @@ int main(void)
   MX_SPI4_Init();
   /* USER CODE BEGIN 2 */
   INS_Init();
-  Chassis_Init();
-  Gimbal_Init();
-  Communicate_Init();
   CAN_Init();
   UART_Init();
   /* USER CODE END 2 */
