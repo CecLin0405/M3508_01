@@ -36,6 +36,7 @@
 #include "Communicate.h"
 #include "CAN_Driver.h"
 #include "UART_Driver.h"
+#include "DWT.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -95,7 +96,8 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-
+  /* 系统时钟已为170MHz，所有控制任务的dt均由DWT测量 */
+  DWT_Init(SystemCoreClock / 1000000U);
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */

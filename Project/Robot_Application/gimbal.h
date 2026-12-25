@@ -3,12 +3,12 @@
 
 #include <stdint.h>
 #include "Define.h"
-#include "pid.h"          /* Gimbal_t 持有 PID_TypeDef */
+#include "pid.h"          /* Gimbal_t 持有 PID_Struct_TypeDef */
 
 typedef struct
 {
-    PID_TypeDef angle_pid;
-    PID_TypeDef speed_pid;
+    PID_Struct_TypeDef angle_pid;
+    PID_Struct_TypeDef speed_pid;
 
     float base_yaw;                    /* 世界系底盘朝向（连续化） */
     float err_yaw;                     /* 云台相对底盘偏角 = Robo.Yaw_Target - base_yaw */

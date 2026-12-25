@@ -712,6 +712,11 @@
           <GroupName>Hardware_Driver</GroupName>
           <Files>
             <File>
+              <FileName>DWT.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Project\Hardware_Driver\DWT.c</FilePath>
+            </File>
+            <File>
               <FileName>bmi088.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Project\Hardware_Driver\bmi088.c</FilePath>

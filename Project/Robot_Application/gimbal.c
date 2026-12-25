@@ -25,25 +25,8 @@ static Robo_ChassisMode_t   last_mode  = ROBO_CHASSIS_DISABLED;
 
 static void Gimbal_ResetPids(void)
 {
-    Gimbal.angle_pid.target       = 0.0f;
-    Gimbal.angle_pid.current      = 0.0f;
-    Gimbal.angle_pid.last_current = 0.0f;
-    Gimbal.angle_pid.e            = 0.0f;
-    Gimbal.angle_pid.last_e       = 0.0f;
-    Gimbal.angle_pid.p_out        = 0.0f;
-    Gimbal.angle_pid.i_out        = 0.0f;
-    Gimbal.angle_pid.d_out        = 0.0f;
-    Gimbal.angle_pid.total_out    = 0.0f;
-
-    Gimbal.speed_pid.target       = 0.0f;
-    Gimbal.speed_pid.current      = 0.0f;
-    Gimbal.speed_pid.last_current = 0.0f;
-    Gimbal.speed_pid.e            = 0.0f;
-    Gimbal.speed_pid.last_e       = 0.0f;
-    Gimbal.speed_pid.p_out        = 0.0f;
-    Gimbal.speed_pid.i_out        = 0.0f;
-    Gimbal.speed_pid.d_out        = 0.0f;
-    Gimbal.speed_pid.total_out    = 0.0f;
+    PID_Reset(&Gimbal.angle_pid);
+    PID_Reset(&Gimbal.speed_pid);
 }
 
 float Gimbal_GetErrYaw(void)
@@ -59,20 +42,8 @@ float Gimbal_GetRelAngle(void)
 /* 云台应用初始化 */
 void Gimbal_Init(void)
 {
-    Gimbal.angle_pid.Kp            = 10.0f;
-    Gimbal.angle_pid.Ki            = 0.1f;
-    Gimbal.angle_pid.Kd            = 0.0f;
-    Gimbal.angle_pid.I_Band        = 2.0f;
-    Gimbal.angle_pid.IntegralLimit = 10.0f;
-    Gimbal.angle_pid.MaxOutput     = 20.0f;
-
-    Gimbal.speed_pid.Kp            = 1100.0f;
-    Gimbal.speed_pid.Ki            = 0.5f;
-    Gimbal.speed_pid.Kd            = 0.0f;
-    Gimbal.speed_pid.I_Band        = 1000.0f;
-    Gimbal.speed_pid.IntegralLimit = 11800.0f;
-    Gimbal.speed_pid.MaxOutput     = 11800.0f;
-
+    PID_Init(&Gimbal.angle_pid, 10.0f, 0.0f, 0.0f, 2.0f, 10.0f, 20.0f);
+    PID_Init(&Gimbal.speed_pid, 1100.0f, 0.0f, 0.0f, 5.0f, 10000.0f, 11800.0f);
     Gimbal_ResetPids();
 
     Motor_control.target_position = 0.0f;
@@ -146,18 +117,14 @@ void Gimbal_Task(void *argument)
             float joint_vel = Motor.Speed_RPM * (PI_F / 180.0f);
 
             Gimbal.target_joint = Gimbal.joint_front + Gimbal.err_yaw;
-            Gimbal.angle_pid.target  = Gimbal.target_joint;
-            Gimbal.angle_pid.current = Gimbal.joint_now;
-            PID_Calc_Out(&Gimbal.angle_pid);
+            PID_Position_Calculate(&Gimbal.angle_pid, Gimbal.target_joint, Gimbal.joint_now);
 
-            float vel_target = Gimbal.angle_pid.total_out;
+            float vel_target = Gimbal.angle_pid.Output;
             Limit_float(&vel_target, JOINT_VEL_MAX, -JOINT_VEL_MAX);
 
-            Gimbal.speed_pid.target  = vel_target;
-            Gimbal.speed_pid.current = joint_vel;
-            PID_Calc_In(&Gimbal.speed_pid);
+            PID_Position_Calculate(&Gimbal.speed_pid, vel_target, joint_vel);
 
-            float tq = Gimbal.speed_pid.total_out;
+            float tq = Gimbal.speed_pid.Output;
             Limit_float(&tq, T_MAX, T_MIN);
             Gimbal.torque = tq;
         }
@@ -166,8 +133,8 @@ void Gimbal_Task(void *argument)
         if (!enable_request)
         {
             Gimbal.torque = 0.0f;
-            Gimbal.angle_pid.i_out = 0.0f;
-            Gimbal.speed_pid.i_out = 0.0f;
+            Gimbal.angle_pid.I_Output = 0.0f;
+            Gimbal.speed_pid.I_Output = 0.0f;
         }
 
         /* 驱动只收这 5 个指令 */

@@ -5,6 +5,7 @@
 #include "Define.h"
 #include "fs_i6x.h"
 #include "Function.h"
+#include "DWT.h"
 #include <math.h>
 #include "cmsis_os2.h"
 #include "FreeRTOS.h"
@@ -132,10 +133,11 @@ void RoboControlTask(void *argument)
     (void)argument;
     RoboControl_Init();
     uint32_t wake = osKernelGetTickCount();
-    const float dt = ROBO_TASK_PERIOD_TICKS * 0.001f;
+    uint32_t dwt_last = DWT_GetCount();
 
     for (;;)
     {
+        float dt = DWT_GetDeltaT(&dwt_last);
         RoboControl_Update(dt);
 
         wake += ROBO_TASK_PERIOD_TICKS;

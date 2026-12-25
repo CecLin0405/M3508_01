@@ -2,6 +2,7 @@
 #include "INS.h"
 #include "bmi088.h"
 #include "mahony.h"
+#include "DWT.h"
 #include "cmsis_os2.h"
 
 /* Mahony 输出，供底盘跟随使用 */
@@ -72,6 +73,7 @@ void INS_Task(void *argument)
 {
     (void)argument;
     uint32_t wake = osKernelGetTickCount();
+    uint32_t dwt_last = DWT_GetCount();
 
     for (;;)
     {
@@ -87,6 +89,8 @@ void INS_Task(void *argument)
             bmi088_gyro_read(&bmi088_data);
         }
 
+        /* Mahony 积分使用DWT实测dt，不再用固定1ms */
+        Mahony_Data.delta_time = DWT_GetDeltaT(&dwt_last);
         ins_ready = Mahony_exe();
         gyro_z = IMU_YAW_SIGN * Mahony_Data.gz;
         Temp_Control();

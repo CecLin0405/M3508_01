@@ -3,12 +3,12 @@
 
 #include <stdint.h>
 #include "Define.h"
-#include "pid.h"          /* PID_TypeDef 由应用层持有 */
+#include "pid.h"          /* PID_Struct_TypeDef 由应用层持有 */
 
 typedef struct
 {
-    PID_TypeDef speed_pid;      /* 每个轮子一个速度环 */
-    float       target_rpm;     /* 逆解结果 */
+    PID_Struct_TypeDef speed_pid;      /* 每个轮子一个速度环 */
+    float       target_rpm;            /* 逆解结果 */
 } Chassis_Wheel_t;
 
 typedef struct

@@ -37,12 +37,7 @@ static void Chassis_ResetSpeedLoops(void)
     for (uint8_t i = 0; i < MOTOR_NUM; i++)
     {
         Chassis.wheel[i].target_rpm = 0.0f;
-
-        Chassis.wheel[i].speed_pid.target       = 0.0f;
-        Chassis.wheel[i].speed_pid.current      = 0.0f;
-        Chassis.wheel[i].speed_pid.last_current = 0.0f;
-        Chassis.wheel[i].speed_pid.i_out        = 0.0f;
-        Chassis.wheel[i].speed_pid.total_out    = 0.0f;
+        PID_Reset(&Chassis.wheel[i].speed_pid);
     }
 }
 
@@ -53,13 +48,7 @@ void Chassis_Init(void)
 
     for (uint8_t i = 0; i < MOTOR_NUM; i++)
     {
-        Chassis.wheel[i].speed_pid.Kp            = wheel_kp[i];
-        Chassis.wheel[i].speed_pid.Ki            = 0.01f;
-        Chassis.wheel[i].speed_pid.Kd            = 0.0f;
-        Chassis.wheel[i].speed_pid.I_Band        = 1000.0f;
-        Chassis.wheel[i].speed_pid.IntegralLimit = 6000.0f;
-        Chassis.wheel[i].speed_pid.MaxOutput     = 6000.0f;
-        Chassis.wheel[i].target_rpm              = 0.0f;
+        PID_Init(&Chassis.wheel[i].speed_pid, wheel_kp[i], 0.0f, 0.0f, 0.0f, 6000.0f, 6000.0f);
     }
 
     Chassis.vx_cmd = Chassis.vy_cmd = Chassis.wz_cmd = 0.0f;
@@ -117,17 +106,14 @@ void Chassis_Task(void *argument)
 
             /* 4) 逆解 -> 4 轮目标 rpm */
             float rpm[MOTOR_NUM];
-            Chassis_InverseKinematics(Chassis.vx_body, Chassis.vy_body,
-                                      Chassis.wz_cmd, rpm);
+            Chassis_InverseKinematics(Chassis.vx_body, Chassis.vy_body, Chassis.wz_cmd, rpm);
 
             /* 5) 每个轮子跑自己的速度环 */
             for (uint8_t i = 0; i < MOTOR_NUM; i++)
             {
                 Chassis.wheel[i].target_rpm       = rpm[i];
-                Chassis.wheel[i].speed_pid.target  = rpm[i];
-                Chassis.wheel[i].speed_pid.current = motors[i].feedback.speed_rpm;
-                PID_Calc_Out(&Chassis.wheel[i].speed_pid);
-                motors[i].output_current = (int16_t)Chassis.wheel[i].speed_pid.total_out;
+                PID_Position_Calculate(&Chassis.wheel[i].speed_pid, rpm[i], motors[i].feedback.speed_rpm);
+                motors[i].output_current = (int16_t)Chassis.wheel[i].speed_pid.Output;
             }
         }
 
