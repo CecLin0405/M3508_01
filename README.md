@@ -97,6 +97,7 @@ M3508_01/
 - 工程使用仓库自带的 CMSIS-DSP 1.6.0 预编译库，`User/arm_atan2_f32.c` 与 `Core/Inc/arm_atan2_f32.h` 是必需的兼容实现，不要移出工程；若将来升级到 CMSIS-DSP 1.10.0 及以上，再移除它们并直接使用 `arm_math.h` 中的 `arm_atan2_f32()`。
 - 首次上车或修改 PID、机械零位 `JOINT_FRONT`、IMU 安装方向 `IMU_YAW_SIGN` 后，应架空底盘、低速验证方向与反馈，再逐步提高目标速度和电流限幅。
 - PID 参数、零位、通道映射和电流限幅都是实车相关配置；仓库中的参数不是对所有机械结构通用的保证值。
+- 工程使用 Keil AC6（ArmClang）时，FreeRTOS 端口必须是 `Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F`，且 `configENABLE_FPU` 必须为 1。旧 `RVDS/ARM_CM4F` 端口使用 armasm 语法，AC6 无法编译；也不要换成 `ARM_CM3` 端口：本工程按 Cortex-M4F 硬浮点编译，缺少 FPU 上下文保存会在调度器启动/任务切换时异常（HardFault 或浮点状态被破坏），典型现象就是烧录后电机无动作、调试时看不到遥控杆量更新。
 
 ## yang3322 分支提交记录
 

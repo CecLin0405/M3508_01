@@ -53,9 +53,9 @@ void Communicate_Task(void *argument)
         /* 先在局部变量里算完一整帧，再一次性发布：
          * 高优先级控制任务抢占时，只会看到完整的旧值或完整的新值 */
         Remote_Command_t next;
-        next.vx_norm       = Channel_Decode(RC_CtrlData.rc.ch3, 80U);
-        next.vy_norm       = Channel_Decode(RC_CtrlData.rc.ch4, 30U);
-        next.yaw_rate_norm = Channel_Decode(RC_CtrlData.rc.ch1, 50U);
+        next.vx_norm       = Channel_Decode(RC_CtrlData.rc.ch3, 150U, &RC_ChannelRange[3]);
+        next.vy_norm       = Channel_Decode(RC_CtrlData.rc.ch4, 80U, &RC_ChannelRange[4]);
+        next.yaw_rate_norm = -Channel_Decode(RC_CtrlData.rc.ch1, 50U, &RC_ChannelRange[1]);  // 现在逻辑反 
         next.switch_level  = Switch_Decode(RC_CtrlData.rc.ch5);
 
         taskENTER_CRITICAL();

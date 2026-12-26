@@ -18,6 +18,20 @@ RC_Ctl_t RC_CtrlData =
 		    .ch8 = RC_CH_VALUE_OFFSET}
 };
 
+/* 各摇杆的独立实测量程，下标 = 通道号（1~4），[0] 不使用。
+ * 标定方法：把对应摇杆分别推到两端、回中，读出 RC_CtrlData.rc.chN 的实际值，
+ * 填到下面的 min / mid / max。量程里填的不是 1000/1500/2000 也没关系，
+ * Channel_Decode() 会按 mid 分别对正向、负向量程做归一化。
+ * 默认值与原行为完全一致（1000 / 1500 / 2000）。 */
+RC_ChannelRange_t RC_ChannelRange[5] =
+{
+    { 0, 0, 0 },                                                        /* [0] 不使用 */
+    { 1039, 1494, 1952 },           /* ch1 右摇杆水平 */
+    { RC_CH_VALUE_MIN, RC_CH_VALUE_OFFSET, RC_CH_VALUE_MAX },           /* ch2 右摇杆垂直 */
+    { 1070, 1505, 1992 },                               /* ch3 左摇杆垂直 */
+    { 1011, 1502, 1986 },                               /* ch4 左摇杆水平 */
+};
+
 /* DMA 接收缓冲区：长度必须正好等于一帧 iBUS（32 字节），这是整个方案的前提 */
 uint8_t sbus_dma_rx_buf[IBUS_FRAME_LEN];
 
@@ -80,10 +94,11 @@ static void RemoteDataProcess(uint8_t *pData)
 
 /**
   * @brief  将遥控器通道原始值映射为带死区的 -1.0 ~ 1.0 比例值
-  * @param  raw_value 原始值（1000 ~ 2000，中位 1500）
-  * @param  deadband  死区大小（填 30 则 1500±30 都视为 0，约 6%）
+  * @param  raw_value 原始值（范围由 range 指定，不再固定 1000 ~ 2000）
+  * @param  deadband  死区大小（相对 range->mid 的原始值单位）
+  * @param  range     该通道的实测量程（min / mid / max）
   */
-float Channel_Decode(uint16_t raw_value, uint16_t deadband)
+float Channel_Decode(uint16_t raw_value, uint16_t deadband, const RC_ChannelRange_t *range)
 {
     /* 失联保护：超过 IBUS_TIMEOUT_MS 没收到一帧有效数据，直接按回中返回。
      * 否则接收机断电 / 遥控器关机 / 排线松动时，通道值会停在最后一帧，
@@ -93,25 +108,39 @@ float Channel_Decode(uint16_t raw_value, uint16_t deadband)
         return 0.0f;
     }
 
-    int16_t offset = (int16_t)raw_value - (int16_t)RC_CH_VALUE_OFFSET;
-    int16_t db     = (int16_t)deadband;
+    if (range == NULL)
+    {
+        return 0.0f;
+    }
 
-    /* 死区判断 */
+    int32_t offset = (int32_t)raw_value - (int32_t)range->mid;
+    int32_t db     = (int32_t)deadband;
+    int32_t span;
+
+    /* 死区判断，同时取该方向的半程量程：正向用 max-mid，负向用 mid-min */
     if (offset > db)
     {
         offset -= db;               /* 扣除死区 */
+        span = (int32_t)range->max - (int32_t)range->mid - db;
     }
     else if (offset < -db)
     {
         offset += db;
+        span = (int32_t)range->mid - (int32_t)range->min - db;
     }
     else
     {
         return 0.0f;
     }
 
+    /* 量程配置异常（端点填反或比死区还小）时按回中处理，避免除零/反向满杆 */
+    if (span <= 0)
+    {
+        return 0.0f;
+    }
+
     /* 映射到 -1.0 ~ 1.0 */
-    float result = (float)offset / (float)(RC_CH_VALUE_RANGE - deadband);
+    float result = (float)offset / (float)span;
 
     /* 映射值限幅 */
     if (result > 1.0f)       { result =  1.0f; }

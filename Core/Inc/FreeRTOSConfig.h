@@ -56,7 +56,10 @@
 #define CMSIS_device_header "stm32g4xx.h"
 #endif /* CMSIS_device_header */
 
-#define configENABLE_FPU                         0
+/* Cortex-M4F hard-float build: must be 1.
+ * Keil AC6 uses portable/GCC/ARM_CM4F. Do not swap in an ARM_CM3 port:
+ * it does not save FPU context and breaks scheduler startup/task switching. */
+#define configENABLE_FPU                         1
 #define configENABLE_MPU                         0
 
 #define configUSE_PREEMPTION                     1

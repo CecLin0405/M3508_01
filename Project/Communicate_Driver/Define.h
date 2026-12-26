@@ -44,21 +44,33 @@
 #define CHASSIS_VY_MAX                          1.2f     /* m/s */
 #define CHASSIS_WZ_MAX                          6.0f     /* rad/s */
 #define CHASSIS_SPIN_WZ                         6.0f     /* rad/s */
-#define KP_FOLLOW                               5.0f     /* 底盘跟随云台的增益 */
-#define KD_FOLLOW                               0.01f    /* 小阻尼抗底盘云台err耦合 */
+#define KP_FOLLOW                               5.0f     /* 底盘跟随关节相对角的增益 */
+#define KD_FOLLOW                               0.1f    /* 跟随阻尼（底盘 gyro_z）；值小，主要靠轮速环阻尼 */
+#define CHASSIS_FOLLOW_REL                      0U       /* 1: 底盘跟随关节相对角(解耦)；0: 旧的世界误差跟随 */
 #define SW_STABLE_TICKS                         10U      /* 1ms × 10 = 10ms 去抖 */
 
 /*===| 云台运动参数定义 |===*/
 #define PI_F                                    3.14159265f
 #define TWO_PI_F                                6.28318531f
 #define YAW_RATE_MAX                            3.0f     /* rad/s 右摇杆满偏时的云台转速 */
-#define JOINT_VEL_MAX                           8.0f     /* rad/s 关节相对底盘最大角速度 */
+#define JOINT_VEL_MAX                           10.0f    /* rad/s 关节相对底盘最大角速度 */
 #define YAW_HEADING_KP                          1.0f     /* 比例系数，从小往大调 */
-#define JOINT_FRONT                             3.39403f /* 云台初始位置，需实测机械零位 */
+#define JOINT_FRONT                             -1.25f /* 云台初始位置，需实测机械零位 */
 #define IMU_YAW_SIGN                            (+1.0f)  /* IMU 安装方向相反时改为 -1.0f */
+
+/*===| 云台世界系前馈（底盘-云台解耦） |===*/
+#define GIMBAL_USE_BASE_RATE_FF                 0U      /* 1: 关节速度目标 = 世界目标 - 底盘 yaw 角速度 */
 
 /*===| IMU 温控参数定义 |===*/
 #define BMI088_TARGET_HEAT                      40.0f    /* BMI088 目标温度(℃) */
+
+/*===| 使能前陀螺零漂校准 |===*/
+#define PRE_ENABLE_CALIB_ENABLE                 0U      /* 1: 每次从失能进入使能/小陀螺前，先静止采样更新 z 轴零偏；0: 关闭 */
+#define PRE_ENABLE_CALIB_SAMPLES                500U    /* 连续静止采样数（1ms × 500 = 0.5s） */
+#define PRE_ENABLE_CALIB_WHEEL_RPM_MAX          10.0f   /* 判定静止：四轮转速绝对值上限（转子 rpm） */
+#define PRE_ENABLE_CALIB_GYRO_XY_MAX            0.20f   /* 判定静止：gyro x/y 角速度绝对值上限（rad/s） */
+#define PRE_ENABLE_CALIB_GYRO_Z_MAX             0.20f   /* 判定静止：gyro z 角速度绝对值上限（rad/s） */
+#define PRE_ENABLE_CALIB_BIAS_MAX               0.20f   /* 零偏结果合理上限（rad/s），超过则放弃本次使能 */
 
 /*===| 任务周期定义（当前 FreeRTOS tick = 1ms） |===*/
 #define CHASSIS_TASK_PERIOD_TICKS               1U

@@ -45,10 +45,12 @@ static void Chassis_ResetSpeedLoops(void)
 void Chassis_Init(void)
 {
     static const float wheel_kp[MOTOR_NUM] = {10.0f, 10.0f, 10.0f, 10.0f};
+    static const float wheel_kf[MOTOR_NUM] = {0.0f, 0.0f, 0.0f, 0.5f};
+    static const float wheel_ki[MOTOR_NUM] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     for (uint8_t i = 0; i < MOTOR_NUM; i++)
     {
-        PID_Init(&Chassis.wheel[i].speed_pid, wheel_kp[i], 0.0f, 0.0f, 0.0f, 6000.0f, 6000.0f);
+        PID_Init(&Chassis.wheel[i].speed_pid, wheel_kp[i], wheel_ki[i], 0.0f, wheel_kf[i], 5000.0f, 16000.0f);
     }
 
     Chassis.vx_cmd = Chassis.vy_cmd = Chassis.wz_cmd = 0.0f;

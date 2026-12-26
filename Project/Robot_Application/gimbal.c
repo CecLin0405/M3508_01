@@ -42,8 +42,8 @@ float Gimbal_GetRelAngle(void)
 /* 云台应用初始化 */
 void Gimbal_Init(void)
 {
-    PID_Init(&Gimbal.angle_pid, 10.0f, 0.0f, 0.0f, 2.0f, 10.0f, 20.0f);
-    PID_Init(&Gimbal.speed_pid, 1100.0f, 0.0f, 0.0f, 5.0f, 10000.0f, 11800.0f);
+    PID_Init(&Gimbal.angle_pid, 20.0f, 0.0f, 650.0f, 0.0f, 0.0f, 150.0f);
+    PID_Init(&Gimbal.speed_pid, 15.0f, 1.0f, 0.0f, 90.0f, 1000.0f, 16384.0f);
     Gimbal_ResetPids();
 
     Motor_control.target_position = 0.0f;
@@ -58,6 +58,12 @@ void Gimbal_Init(void)
     Gimbal.joint_front  = JOINT_FRONT;
     Gimbal.target_joint = 0.0f;
     Gimbal.torque       = 0.0f;
+
+    Gimbal.base_rate         = 0.0f;
+    Gimbal.joint_vel         = 0.0f;
+    Gimbal.world_rate        = 0.0f;
+    Gimbal.world_rate_target = 0.0f;
+    Gimbal.joint_rate_target = 0.0f;
 
     yaw_inited = 0;
     yaw_last   = 0.0f;
@@ -115,14 +121,30 @@ void Gimbal_Task(void *argument)
 
             /* 5) 位置环 -> 速度环（串级 PID） */
             float joint_vel = Motor.Speed_RPM * (PI_F / 180.0f);
+            float base_rate = INS_GetGyroZ();
+            Gimbal.joint_vel = joint_vel;
+            Gimbal.base_rate = base_rate;
+            Gimbal.world_rate = joint_vel + base_rate;
 
             Gimbal.target_joint = Gimbal.joint_front + Gimbal.err_yaw;
             PID_Position_Calculate(&Gimbal.angle_pid, Gimbal.target_joint, Gimbal.joint_now);
 
-            float vel_target = Gimbal.angle_pid.Output;
-            Limit_float(&vel_target, JOINT_VEL_MAX, -JOINT_VEL_MAX);
+            float world_rate_target = Gimbal.angle_pid.Output;
+            Limit_float(&world_rate_target, JOINT_VEL_MAX, -JOINT_VEL_MAX);
 
-            PID_Position_Calculate(&Gimbal.speed_pid, vel_target, joint_vel);
+            /* 位置环误差是世界角误差，因此输出按世界系目标角速度使用；
+             * 关节目标 = 世界目标 - 底盘角速度，底盘转动前馈抵消 */
+            float joint_rate_target = world_rate_target;
+            if (GIMBAL_USE_BASE_RATE_FF)
+            {
+                joint_rate_target -= base_rate;
+            }
+            Limit_float(&joint_rate_target, JOINT_VEL_MAX, -JOINT_VEL_MAX);
+
+            Gimbal.world_rate_target = world_rate_target;
+            Gimbal.joint_rate_target = joint_rate_target;
+
+            PID_Position_Calculate(&Gimbal.speed_pid, joint_rate_target, joint_vel);
 
             float tq = Gimbal.speed_pid.Output;
             Limit_float(&tq, T_MAX, T_MIN);
