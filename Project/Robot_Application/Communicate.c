@@ -55,7 +55,7 @@ void Communicate_Task(void *argument)
         Remote_Command_t next;
         next.vx_norm       = Channel_Decode(RC_CtrlData.rc.ch3, 150U, &RC_ChannelRange[3]);
         next.vy_norm       = Channel_Decode(RC_CtrlData.rc.ch4, 80U, &RC_ChannelRange[4]);
-        next.yaw_rate_norm = -Channel_Decode(RC_CtrlData.rc.ch1, 50U, &RC_ChannelRange[1]);  // 现在逻辑反 
+        next.yaw_rate_norm = -Channel_Decode(RC_CtrlData.rc.ch1, 80U, &RC_ChannelRange[1]);  // 现在逻辑反 
         next.switch_level  = Switch_Decode(RC_CtrlData.rc.ch5);
 
         taskENTER_CRITICAL();

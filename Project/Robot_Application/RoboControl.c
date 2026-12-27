@@ -21,26 +21,38 @@ static int8_t   sw_last  = I6X_SW_DOWN;
 static uint16_t sw_same  = 0;
 static int8_t   spin_dir = 1;
 
+/* Yaw_Target 唯一写入者在本任务内。以下状态用于首次就绪 / 模式切换时锁存目标。 */
+static uint8_t            yaw_target_inited = 0U;
+static Robo_ChassisMode_t yaw_target_mode   = ROBO_CHASSIS_DISABLED;
+
 /* —— 使能前陀螺 z 轴零漂校准 ——
- * 只在“失能 + 车体静止”时采样，使能后冻结。
- * 不能在使能状态用“陀螺读数小”判断静止：航向环会把车体慢慢转起来，
- * 让真实角速度正好抵消残余零漂，此时陀螺反而看起来很安静。
+ * 只在“失能 + 车体基本静止”时采样，使能后冻结。
+ * 增加超时兜底：超时仍凑不够连续静止采样时，沿用旧零偏直接使能，不再把模式永久卡在失能。
+ * 静止判据不再使用原始 gyro z：它包含正要被校准的绝对零偏，本身就可能很大。
+ * 车在地面上时，可靠的转动判据是四轮反馈转速。
  */
+volatile uint8_t Robo_PreCalState = 0U;   /* 0=空闲 1=等待静止/采样 2=成功 3=超时沿用旧零偏 4=零偏超上限未采用 */
+volatile uint8_t Robo_PreCalBlock = 0U;   /* bit0=IMU未就绪 bit1=四轮未静止 bit2=gyro x/y偏大 */
+volatile float   Robo_PreCalBias  = 0.0f; /* 最近一次采到的原始 gyro z 均值(rad/s) */
+
 #if PRE_ENABLE_CALIB_ENABLE
 static uint8_t             pre_enable_cal_active = 0U;
-static uint8_t             pre_enable_cal_denied = 0U;   /* 结果不合理时置位，等拨回下档再重试 */
 static Robo_ChassisMode_t  pre_enable_cal_target = ROBO_CHASSIS_DISABLED;
 static uint16_t            pre_enable_cal_count = 0U;
+static uint16_t            pre_enable_cal_timer = 0U;
 static float               pre_enable_cal_sum = 0.0f;
 
-/* 取消校准并使能下一次重试（拨杆回下档/重新初始化时调用） */
+/* 取消本次校准（拨杆回下档/重新初始化时调用） */
 static void PreEnableCal_Cancel(void)
 {
     pre_enable_cal_active = 0U;
-    pre_enable_cal_denied = 0U;
     pre_enable_cal_target = ROBO_CHASSIS_DISABLED;
     pre_enable_cal_count = 0U;
+    pre_enable_cal_timer = 0U;
     pre_enable_cal_sum = 0.0f;
+    Robo_PreCalState = 0U;
+    Robo_PreCalBlock = 0U;
+    Robo_PreCalBias = 0.0f;
 }
 
 static void PreEnableCal_Start(Robo_ChassisMode_t target)
@@ -48,37 +60,45 @@ static void PreEnableCal_Start(Robo_ChassisMode_t target)
     pre_enable_cal_active = 1U;
     pre_enable_cal_target = target;
     pre_enable_cal_count = 0U;
+    pre_enable_cal_timer = 0U;
     pre_enable_cal_sum = 0.0f;
+    Robo_PreCalState = 1U;
+    Robo_PreCalBlock = 0U;
+    Robo_PreCalBias = 0.0f;
 }
 
-/* 失能状态下的静止判据：IMU 已就绪、四轮基本不转、陀螺三轴角速度都很小。
- * 这里故意不检查云台关节转速：云台失能后可能没有新反馈，旧值会把校准永久卡住。 */
-static uint8_t PreEnableCal_IsStill(void)
+/* 返回当前不满足静止条件的位掩码；0 表示可以采样。
+ * 不检查云台关节转速：云台失能后可能没有新反馈，旧值会把校准卡住。
+ * 也不检查陀螺 z：z 的原始值正是要校准的零偏，不能用它判断“车没转”。 */
+static uint8_t PreEnableCal_GetBlock(void)
 {
+    uint8_t block = 0U;
+
     if (!INS_IsReady())
     {
-        return 0U;
+        block |= 0x01U;
     }
 
     for (uint8_t i = 0U; i < MOTOR_NUM; i++)
     {
         if (fabsf(motors[i].feedback.speed_rpm) > PRE_ENABLE_CALIB_WHEEL_RPM_MAX)
         {
-            return 0U;
+            block |= 0x02U;
+            break;
         }
     }
 
     if (fabsf(bmi088_data.gyro_rate.x) > PRE_ENABLE_CALIB_GYRO_XY_MAX ||
-        fabsf(bmi088_data.gyro_rate.y) > PRE_ENABLE_CALIB_GYRO_XY_MAX ||
-        fabsf(bmi088_data.gyro_rate.z) > PRE_ENABLE_CALIB_GYRO_Z_MAX)
+        fabsf(bmi088_data.gyro_rate.y) > PRE_ENABLE_CALIB_GYRO_XY_MAX)
     {
-        return 0U;
+        block |= 0x04U;
     }
 
-    return 1U;
+    return block;
 }
 
-/* 1ms 调用；必须连续静止够 PRE_ENABLE_CALIB_SAMPLES 才更新零偏并进入目标模式 */
+/* 1ms 调用；连续静止够 PRE_ENABLE_CALIB_SAMPLES 就更新零偏；
+ * 超过 PRE_ENABLE_CALIB_TIMEOUT_MS 仍不满足则沿用旧零偏使能。 */
 static void PreEnableCal_Update(void)
 {
     if (!pre_enable_cal_active)
@@ -86,38 +106,51 @@ static void PreEnableCal_Update(void)
         return;
     }
 
-    if (!PreEnableCal_IsStill())
-    {
-        /* 一旦检测到运动就重新计时，避免把一段运动平均进零偏 */
-        pre_enable_cal_count = 0U;
-        pre_enable_cal_sum = 0.0f;
-        return;
-    }
+    uint8_t block = PreEnableCal_GetBlock();
+    Robo_PreCalBlock = block;
 
-    pre_enable_cal_sum += bmi088_data.gyro_rate.z;
-    pre_enable_cal_count++;
-
-    if (pre_enable_cal_count < PRE_ENABLE_CALIB_SAMPLES)
+    if (block == 0U)
     {
-        return;
-    }
+        pre_enable_cal_sum += bmi088_data.gyro_rate.z;
+        pre_enable_cal_count++;
 
-    float bias = pre_enable_cal_sum / (float)pre_enable_cal_count;
-    if (fabsf(bias) <= PRE_ENABLE_CALIB_BIAS_MAX)
-    {
-        /* 只更新 z 轴零偏，与开机校准共用同一字段；x/y 仍由重力修正 */
-        Mahony_Data.Mahony_Filiter[2].average = bias;
-        Robo.Chassis_Mode = pre_enable_cal_target;
+        if (pre_enable_cal_count >= PRE_ENABLE_CALIB_SAMPLES)
+        {
+            float bias = pre_enable_cal_sum / (float)pre_enable_cal_count;
+            Robo_PreCalBias = bias;
+
+            if (fabsf(bias) <= PRE_ENABLE_CALIB_BIAS_MAX)
+            {
+                /* 只更新 z 轴零偏，与开机校准共用同一字段；x/y 仍由重力修正 */
+                Mahony_Data.Mahony_Filiter[2].average = bias;
+                Robo_PreCalState = 2U;
+            }
+            else
+            {
+                /* 零偏超上限则不采用，但仍使能，沿用旧零偏；不要因此拒绝使能 */
+                Robo_PreCalState = 4U;
+            }
+
+            Robo.Chassis_Mode = pre_enable_cal_target;
+            pre_enable_cal_active = 0U;
+            return;
+        }
     }
     else
     {
-        /* 零偏大得不合理，多半是判静止失败；保持失能，拨回下档后才能重试 */
-        pre_enable_cal_denied = 1U;
+        /* 检测到运动就重新计时，避免把一段运动平均进零偏 */
+        pre_enable_cal_count = 0U;
+        pre_enable_cal_sum = 0.0f;
     }
 
-    pre_enable_cal_active = 0U;
-    pre_enable_cal_count = 0U;
-    pre_enable_cal_sum = 0.0f;
+    pre_enable_cal_timer++;
+    if (pre_enable_cal_timer >= PRE_ENABLE_CALIB_TIMEOUT_MS)
+    {
+        /* 兜底：不再等待静止，直接进入目标模式。Robo_PreCalState=3 可在调试器里看到 */
+        Robo_PreCalState = 3U;
+        Robo.Chassis_Mode = pre_enable_cal_target;
+        pre_enable_cal_active = 0U;
+    }
 }
 #endif
 
@@ -127,19 +160,15 @@ void RoboControl_Init(void)
     Robo.Chassis_Mode = ROBO_CHASSIS_DISABLED;
     Robo.Vx = Robo.Vy = Robo.Wz = 0.0f;
     Robo.Yaw_Target = 0.0f;
+    Robo.Yaw_Target_Valid = 0U;
     sw_last = I6X_SW_DOWN;
     sw_same = 0;
     spin_dir = 1;
+    yaw_target_inited = 0U;
+    yaw_target_mode   = ROBO_CHASSIS_DISABLED;
 #if PRE_ENABLE_CALIB_ENABLE
     PreEnableCal_Cancel();
 #endif
-}
-
-void Robo_SetYawTarget(float yaw)
-{
-    taskENTER_CRITICAL();
-    Robo.Yaw_Target = yaw;
-    taskEXIT_CRITICAL();
 }
 
 /* 拨杆 -> 模式（原来的 Chassis_UpdateMode 原样搬过来，只把 CHASSIS_MODE_* 换成 ROBO_*） */
@@ -202,11 +231,6 @@ static void Robo_UpdateMode(int8_t sw_level)
         }
         return;
     }
-    if (pre_enable_cal_denied)
-    {
-        /* 上次零偏结果不合理，保持失能，等拨杆拨回下档后再重新使能 */
-        return;
-    }
 #endif
     if (next != Robo.Chassis_Mode)
     {
@@ -242,6 +266,22 @@ void RoboControl_Update(float dt)
 #endif
     Robo.Enable = (Robo.Chassis_Mode != ROBO_CHASSIS_DISABLED);
 
+    /* Yaw_Target 只在决策层写入：
+     * - 姿态/关节未就绪时撤销有效标志，云台不得使用未初始化目标；
+     * - 首次就绪或模式切换时，把目标锁存到当前云台世界 Yaw，避免跳变。 */
+    if (!Gimbal_IsReady())
+    {
+        Robo.Yaw_Target_Valid = 0U;
+        yaw_target_inited = 0U;
+    }
+    else if (!yaw_target_inited || Robo.Chassis_Mode != yaw_target_mode)
+    {
+        Robo.Yaw_Target = Gimbal_GetWorldYaw();
+        Robo.Yaw_Target_Valid = 1U;
+        yaw_target_inited = 1U;
+        yaw_target_mode = Robo.Chassis_Mode;
+    }
+
     if (!Robo.Enable)
     {
         Robo.Vx = Robo.Vy = Robo.Wz = 0.0f;
@@ -252,11 +292,8 @@ void RoboControl_Update(float dt)
     Robo.Vx = rc.vx_norm * CHASSIS_VX_MAX;
     Robo.Vy = rc.vy_norm * CHASSIS_VY_MAX;
 
-    /* 摇杆 -> 云台目标角（原来在 gimbal.c 里的 aim_yaw 积分搬到这里）
-     * Gimbal_Task 里还会用 Robo_SetYawTarget() 写它，所以两边都进临界区 */
-    taskENTER_CRITICAL();
+    /* 摇杆 -> 云台目标角：Yaw_Target 的唯一写入者在这里，不再由云台任务回写 */
     Robo.Yaw_Target += rc.yaw_rate_norm * YAW_RATE_MAX * dt;
-    taskEXIT_CRITICAL();
 
     /* 模式决定底盘怎么转 */
     if (Robo.Chassis_Mode == ROBO_CHASSIS_FOLLOW)

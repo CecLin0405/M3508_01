@@ -11,7 +11,8 @@ typedef struct
     PID_Struct_TypeDef speed_pid;
 
     float base_yaw;                    /* 世界系底盘朝向（连续化） */
-    float err_yaw;                     /* 云台相对底盘偏角 = Robo.Yaw_Target - base_yaw */
+    float world_yaw;                   /* 云台世界系 Yaw = base_yaw + 关节相对角（连续化） */
+    float err_yaw;                     /* 云台世界系 Yaw 目标误差 = Robo.Yaw_Target - base_yaw */
     float joint_now;                   /* 关节角 rad */
     float joint_front;                 /* 关节机械零位 rad */
     float target_joint;                /* 位置环目标 rad */
@@ -33,5 +34,7 @@ void Gimbal_Task(void *argument);
 /* 给决策层/底盘用的小接口 */
 float Gimbal_GetErrYaw(void);          /* err_yaw：世界系目标误差（旧跟随接口/调试） */
 float Gimbal_GetRelAngle(void);        /* joint_now - joint_front：速度旋转用 */
+float Gimbal_GetWorldYaw(void);        /* 当前云台世界系 Yaw（连续化，供决策层锁存目标） */
+uint8_t Gimbal_IsReady(void);          /* 姿态与关节合成量已就绪 */
 
 #endif

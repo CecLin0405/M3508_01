@@ -55,7 +55,7 @@
 #define YAW_RATE_MAX                            3.0f     /* rad/s 右摇杆满偏时的云台转速 */
 #define JOINT_VEL_MAX                           10.0f    /* rad/s 关节相对底盘最大角速度 */
 #define YAW_HEADING_KP                          1.0f     /* 比例系数，从小往大调 */
-#define JOINT_FRONT                             -1.25f /* 云台初始位置，需实测机械零位 */
+#define JOINT_FRONT                             -1.36f /* 云台初始位置，需实测机械零位 */
 #define IMU_YAW_SIGN                            (+1.0f)  /* IMU 安装方向相反时改为 -1.0f */
 
 /*===| 云台世界系前馈（底盘-云台解耦） |===*/
@@ -65,12 +65,14 @@
 #define BMI088_TARGET_HEAT                      40.0f    /* BMI088 目标温度(℃) */
 
 /*===| 使能前陀螺零漂校准 |===*/
-#define PRE_ENABLE_CALIB_ENABLE                 0U      /* 1: 每次从失能进入使能/小陀螺前，先静止采样更新 z 轴零偏；0: 关闭 */
+#ifndef PRE_ENABLE_CALIB_ENABLE
+#define PRE_ENABLE_CALIB_ENABLE                 1U      /* 1: 每次从失能进入使能/小陀螺前，先静止采样更新 z 轴零偏；0: 关闭；也可用 -DPRE_ENABLE_CALIB_ENABLE=1U 临时打开 */
+#endif
 #define PRE_ENABLE_CALIB_SAMPLES                500U    /* 连续静止采样数（1ms × 500 = 0.5s） */
+#define PRE_ENABLE_CALIB_TIMEOUT_MS             1500U   /* 最多等待多久；超时后沿用旧零偏使能，避免永久失能 */
 #define PRE_ENABLE_CALIB_WHEEL_RPM_MAX          10.0f   /* 判定静止：四轮转速绝对值上限（转子 rpm） */
-#define PRE_ENABLE_CALIB_GYRO_XY_MAX            0.20f   /* 判定静止：gyro x/y 角速度绝对值上限（rad/s） */
-#define PRE_ENABLE_CALIB_GYRO_Z_MAX             0.20f   /* 判定静止：gyro z 角速度绝对值上限（rad/s） */
-#define PRE_ENABLE_CALIB_BIAS_MAX               0.20f   /* 零偏结果合理上限（rad/s），超过则放弃本次使能 */
+#define PRE_ENABLE_CALIB_GYRO_XY_MAX            0.50f   /* 判定静止：gyro x/y 角速度绝对值上限（rad/s）；不再用 z 轴原始值做门槛 */
+#define PRE_ENABLE_CALIB_BIAS_MAX               1.00f   /* 原始 z 均值的合理性上限（rad/s）；原始零偏可能远大于 0.2 */
 
 /*===| 任务周期定义（当前 FreeRTOS tick = 1ms） |===*/
 #define CHASSIS_TASK_PERIOD_TICKS               1U

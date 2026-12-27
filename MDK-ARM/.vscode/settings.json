@@ -1,4 +1,4 @@
 {
-    "emberprobe.xrEndpoint": "192.168.137.213:3241",
+    "emberprobe.xrEndpoint": "192.168.137.4:3241",
     "emberprobe.sampleFrequencyHz": 30
 }
